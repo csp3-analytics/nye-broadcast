@@ -26,7 +26,7 @@ button:disabled{opacity:.5;cursor:default}
 #newest{color:var(--soft);margin:2px 0 0;font-size:15px}
 #said{color:var(--soft)}
 #stage{position:relative;overflow:hidden;border-radius:14px;background:#050817;width:100%}
-#stage iframe{position:absolute;left:0;top:0;border:0;width:1920px;height:1400px;transform-origin:0 0}
+#stage iframe{position:absolute;left:0;top:0;border:0;width:1920px;height:1510px;transform-origin:0 0}
 #load{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;padding:24px;background:#050817;z-index:2;font-size:18px}
 .under{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
 .big{width:100%;min-height:56px;border-radius:12px;font-size:19px;font-weight:800;background:var(--gold);border-color:var(--gold);color:#251600}
@@ -102,7 +102,7 @@ function adapt(t,view){
   put(/const viaGoogle=async\(\)=>\{/,m=>m+"const bcT=await window.bcFull(SID,GID);if(bcT){window.bcFeed='full';return toRows(bcT)}if(window.bcFeed==='full')throw new Error('full file not reached');window.bcFeed='visible';");
   const back=JSON.stringify({...view,t:Date.now(),auto:false,run:true});
   /* nye_hide always answers "nothing hidden": the generator needs the phones and the charts, whatever a new version hides at first */
-  put(/<\/head>/,m=>`<style>html:not(.mob) .screen{top:540px!important;overflow:visible!important}.screen.bc-few>.charts:not(.bcx) .ch{visibility:hidden}.screen>.charts.bcx{position:absolute;grid-area:auto;z-index:40;margin:0;background:#050817;box-shadow:0 0 0 14px #050817}<\/style>${m}`);
+  put(/<\/head>/,m=>`<style>html:not(.mob) .screen{top:650px!important;overflow:visible!important}.bch{position:absolute;grid-area:auto;z-index:41;height:100px;background:#050817;box-shadow:0 -8px 0 8px #050817;color:#fff;text-align:center;white-space:nowrap;display:flex;flex-direction:column;align-items:center;justify-content:center}.bch b{font-weight:800;line-height:1.12;letter-spacing:-.01em}.bch span{font-size:28px;font-weight:600;line-height:1.2;color:#c3d0f5}.screen.bc-few>.charts:not(.bcx) .ch{visibility:hidden}.screen>.charts.bcx{position:absolute;grid-area:auto;z-index:40;margin:0;background:#050817;box-shadow:0 0 0 14px #050817}<\/style>${m}`);
   put(/<head>/,m=>`${m}<script>{const mk=o=>({getItem:k=>k==='nye_hide'?'[]':k in o?o[k]:null,setItem(k,v){o[k]=String(v)},removeItem(k){delete o[k]}});window.bcSession=mk({nye_view:${JSON.stringify(back)},nye_first:'1'});window.bcLocal=mk({nye_sound:'0'});window.bcFull=async(id,gid)=>{for(let i=0;i<3;i++){try{const r=await fetch('https://docs.google.com/spreadsheets/d/'+id+'/export?format=csv&gid='+gid+'&_='+Date.now(),{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(12000)}),t=await r.text();if(r.ok&&!/^\\s*</.test(t))return t}catch{}await new Promise(k=>setTimeout(k,700))}return ''}}<\/script>`);
   return t;
 }
@@ -156,11 +156,23 @@ function combined(){
   if(extra===place+html)return;extra=place+html;const [l,t,w,h]=place.split(',');
   x.style.cssText=`left:${l}px;top:${t}px;width:${w}px;height:${h}px;grid-template-rows:${h}px${small?'':';box-shadow:0 14px 0 14px #050817'}`;x.innerHTML=html;fit();
 }
+/* the header above the phones: the place, and the hours and day of the results on show */
+const HEAD=100;let headed='';
+function header(title,sub){
+  const scr=D.querySelector('.screen'),m=D.querySelector('.screen>.main');let e=D.querySelector('.bch');
+  if(!title||view==='full'){if(e){e.remove();headed='';fit();}return;}
+  if(!e){e=D.createElement('div');e.className='bch';e.append(D.createElement('b'),D.createElement('span'));scr.append(e);headed='';}
+  const key=[title,sub,m.offsetLeft,m.offsetTop,m.offsetWidth].join('|');if(headed===key)return;headed=key;
+  e.style.cssText=`left:${m.offsetLeft}px;top:${m.offsetTop-HEAD-4}px;width:${m.offsetWidth}px`;
+  const [b,t]=e.children;t.textContent=sub;b.textContent=title;
+  /* a long name gets smaller letters so it always fits on one line */
+  for(let z=49;z>=22;z--){b.style.fontSize=z+'px';if(b.offsetWidth<=m.offsetWidth-24)break;}fit();
+}
 /* the part of the dashboard that is shown and copied */
 function area(){
-  if(view==='full'||!D)return{x:0,y:0,w:1920,h:1080};
+  if(view==='full'||!D)return{x:0,y:D?D.querySelector('.screen').getBoundingClientRect().top:0,w:1920,h:1080};
   const m=D.querySelector('.screen>.main').getBoundingClientRect(),c=(D.querySelector('.bcx')||D.querySelector('.screen>.charts')).getBoundingClientRect(),p=8,end=c.height&&(small||D.querySelector('.bcx'))?Math.max(c.bottom,m.bottom):m.bottom; /* hidden charts measure 0 */
-  return{x:m.left-p,y:m.top-p,w:m.width+p*2,h:end-m.top+p*2};
+  const up=D.querySelector('.bch')?HEAD:0;return{x:m.left-p,y:m.top-p-up,w:m.width+p*2,h:end-m.top+p*2+up};
 }
 function fit(){const a=area(),s=$('#stage'),k=s.clientWidth/a.w;s.style.height=a.h*k+'px';if(frame)frame.style.transform=`scale(${k}) translate(${-a.x}px,${-a.y}px)`;}
 addEventListener('resize',fit);
@@ -230,6 +242,10 @@ function compose(){
   const year=+days[0].slice(0,4)-(days[0].slice(5,7)==='01'?1:0);
   const place=s.area+(s.every?'':s.points.length===1?(s.points[0].startsWith(s.area)?s.points[0].slice(s.area.length):' '+s.points[0]):` (${s.points.join(', ')})`);
   let time;if(s.hours.length){const g=[];for(const h of s.hours)g.length&&g.at(-1)[1]===h-1?g.at(-1)[1]=h:g.push([h,h]);time=g.map(x=>span(...x)).join(', ');}else{const h=s.when.map(hourK);time=span(Math.min(...h),Math.max(...h));}
+  const hr=h=>`${h%12||12} ${h%24<12?'AM':'PM'}`,last=Math.max(...s.when),short=k=>manila(Date.parse(k+'T12:00:00+08:00'),{month:'short',day:'numeric'});
+  s.title=`${place} Field Test Results${s.net?s.net==='4G'?' (LTE)':' (5G)':''}`;
+  if(s.hours.length){const g=[];for(const h of s.hours)g.length&&g.at(-1)[1]===h-1?g.at(-1)[1]=h:g.push([h,h]);s.sub=`as of ${join(g.map(([a,b])=>a===b?hr(a):hr(a)+' to '+hr(b)))}, ${days.length>1?short(days[0])+' to ':''}${D1(days.at(-1))}`;}
+  else s.sub=`as of ${manila(last,{hour:'numeric',minute:'2-digit'})}, ${D1(dayK(last))}`;
   for(const l of [compare(s,'dl',todo),compare(s,'ul',todo),service(s,'web','-All Browsings are OK',todo,'Browsing'),service(s,'call','-All calls have 100% SR',todo,'Calls')])if(l)L.push(l);
   const f=$('#foot').value.trim(),x=$('#extra').value.trim();if(f)L.push('-Foot traffic around '+f);else todo.push('Foot traffic is not in the dashboard. Type it in to add that line.');
   if(x)L.push('-'+x.replace(/^-\s*/,''));if(s.sample)todo.unshift('Some of these results are sample data, not real tests.');
@@ -242,7 +258,7 @@ function refresh(){
   for(const b of $$('#dd>button')){const i=D.querySelector(`#fms [data-f=${b.dataset.f}]`);b.firstElementChild.textContent=i.textContent.trim();b.classList.toggle('on',i.classList.contains('on'));}
   combined();drawMenu();$('#count span').textContent=D.querySelector('#fmn').textContent;$('#clear').hidden=D.querySelector('#fmc').hidden;$('#how').textContent=D.querySelector('#how').textContent;
   const sd=D.querySelector('#sd');$('#sync').textContent=sd.textContent.trim().replace(/\s+/g,' ');$('#sync').className=/bad/.test(sd.className)?'bad':/smp/.test(sd.className)?'smp':'';
-  const c=compose(),s=c.s;
+  const c=compose(),s=c.s;header(s.title,s.sub);
   $('#newest').textContent=s.real&&s.newest?'Newest test: '+manila(s.newest,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
   if(s.real&&s.feed==='visible'){const gone=OPS.filter((n,i)=>!s.seen.includes(i));
     c.todo.unshift((gone.length?`Results are missing: nothing from ${join(gone)} is coming in. `:'Some results may be missing. ')+'This page can read only the rows that are visible in the results sheet. If the sheet has a filter on, open it and choose Data, then Remove filter.');}
