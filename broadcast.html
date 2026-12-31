@@ -25,7 +25,7 @@ button:disabled{opacity:.5;cursor:default}
 #count{color:var(--soft);margin:8px 0 0;display:flex;align-items:center;gap:10px;min-height:22px}#count button{min-height:34px;padding:3px 13px;font-size:14px}
 #newest{color:var(--soft);margin:2px 0 0;font-size:15px}
 #stage{position:relative;overflow:hidden;border-radius:14px;background:#050817;width:100%}
-#stage iframe{position:absolute;left:0;top:0;border:0;width:1920px;height:1080px;transform-origin:0 0}
+#stage iframe{position:absolute;left:0;top:0;border:0;width:1920px;height:1400px;transform-origin:0 0}
 #load{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;padding:24px;background:#050817;z-index:2;font-size:18px}
 .under{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
 .big{width:100%;min-height:56px;border-radius:12px;font-size:19px;font-weight:800;background:var(--gold);border-color:var(--gold);color:#251600}
@@ -88,7 +88,7 @@ let frame=null,D=null,running='',mark='',refused='',drawing=false,retry=0,view='
 
 /* The published dashboard runs inside this page with a few small changes: its choices are kept apart from the real dashboard on this
    device, it stays silent and skips the midnight show, its QR code keeps the real address, and it tells this page which tests are on show. */
-const BRIDGE="window.BC=()=>{const view={loc,front,ar:[...AR],pk:[...PICK],fd:[...FILTER.date],fh:[...FILTER.hour],fn:FILTER.net};const avg=isAvg(loc),a=areaOf(loc),ls=avg?(usedIn(a).length?usedIn(a):AREAS[a][1]):[loc];let R=ls.flatMap(l=>TESTED[l].flatMap(h=>avg?h:h.slice(-1)));if(avg&&!FILTER.date.size&&R.length){const d=dayKey(Math.max(...R.map(r=>r.when)));R=R.filter(r=>dayKey(r.when)===d)}return{view,avg,area:AREAS[a][0],points:ls.map(l=>LOCS[l]),every:ls.length===AREAS[a][1].length,when:R.map(r=>r.when),dates:[...FILTER.date].sort(),hours:[...FILTER.hour].map(Number).sort((x,y)=>x-y),net:FILTER.net,feed:window.bcFeed||'',total:typeof ALL==='undefined'?0:ALL.length,newest:typeof ALL==='undefined'?0:Math.max(0,...ALL.map(r=>r.when)),seen:typeof ALL==='undefined'?[]:[...new Set(ALL.map(r=>r.op))],real:REAL,sample:R.some(r=>r.smp),charts:TF_SAMPLE,synced}};\n";
+const BRIDGE="window.BC=()=>{const view={loc,front,ar:[...AR],pk:[...PICK],fd:[...FILTER.date],fh:[...FILTER.hour],fn:FILTER.net};const avg=isAvg(loc),a=areaOf(loc),ls=avg?(usedIn(a).length?usedIn(a):AREAS[a][1]):[loc];let R=ls.flatMap(l=>TESTED[l].flatMap(h=>avg?h:h.slice(-1)));if(avg&&!FILTER.date.size&&R.length){const d=dayKey(Math.max(...R.map(r=>r.when)));R=R.filter(r=>dayKey(r.when)===d)}return{view,avg,area:AREAS[a][0],points:ls.map(l=>LOCS[l]),every:ls.length===AREAS[a][1].length,when:R.map(r=>r.when),dates:[...FILTER.date].sort(),hours:[...FILTER.hour].map(Number).sort((x,y)=>x-y),net:FILTER.net,feed:window.bcFeed||'',total:typeof ALL==='undefined'?0:ALL.length,newest:typeof ALL==='undefined'?0:Math.max(0,...ALL.map(r=>r.when)),seen:typeof ALL==='undefined'?[]:[...new Set(ALL.map(r=>r.op))],real:REAL,sample:R.some(r=>r.smp),charts:TF_SAMPLE,synced}};window.BCX=()=>{const a=areaOf(loc),g=TF_SAMPLE?AREAS[a][0]:TF_GROUPS[a][0],sp=tfSpan(),v=[0,1,2,3].map(k=>series(a,k,g));return tile2('Traffic','GB',v[1],v[0],sp)+tile2('Users','',v[3],v[2],sp)};\n";
 function adapt(t,view){
   const put=(find,add)=>{if(!find.test(t))return false;t=t.replace(find,add);return true;};
   t=t.replaceAll('sessionStorage','bcSession').replaceAll('localStorage','bcLocal');
@@ -100,6 +100,7 @@ function adapt(t,view){
   put(/const viaGoogle=async\(\)=>\{/,m=>m+"const bcT=await window.bcFull(SID,GID);if(bcT){window.bcFeed='full';return toRows(bcT)}if(window.bcFeed==='full')throw new Error('full file not reached');window.bcFeed='visible';");
   const back=JSON.stringify({...view,t:Date.now(),auto:false,run:true});
   /* nye_hide always answers "nothing hidden": the generator needs the phones and the charts, whatever a new version hides at first */
+  put(/<\/head>/,m=>`<style>html:not(.mob) .screen{top:540px!important;overflow:visible!important}.screen>.charts.bcx{position:absolute;grid-area:auto;z-index:40;margin:0;background:#050817;box-shadow:0 0 0 14px #050817}<\/style>${m}`);
   put(/<head>/,m=>`${m}<script>{const mk=o=>({getItem:k=>k==='nye_hide'?'[]':k in o?o[k]:null,setItem(k,v){o[k]=String(v)},removeItem(k){delete o[k]}});window.bcSession=mk({nye_view:${JSON.stringify(back)},nye_first:'1'});window.bcLocal=mk({nye_sound:'0'});window.bcFull=async(id,gid)=>{for(let i=0;i<3;i++){try{const r=await fetch('https://docs.google.com/spreadsheets/d/'+id+'/export?format=csv&gid='+gid+'&_='+Date.now(),{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(12000)}),t=await r.text();if(r.ok&&!/^\\s*</.test(t))return t}catch{}await new Promise(k=>setTimeout(k,700))}return ''}}<\/script>`);
   return t;
 }
@@ -140,10 +141,22 @@ async function check(){
       mark=m;}}}catch{}
   setTimeout(check,CHECK);
 }
+/* the dashboard takes turns between four small charts and the combined Traffic and Users charts. Here the combined ones stand below the small
+   ones, drawn by the dashboard's own code, so the picture has both */
+let extra='';
+function combined(){
+  const scr=D.querySelector('.screen'),c=D.querySelector('.screen>.charts:not(.bcx)');let x=D.querySelector('.bcx'),html='';
+  try{html=frame.contentWindow.BCX();}catch{}
+  if(!html||!c||c.querySelector('.ch.w')||view==='full'){if(x){x.remove();extra='';fit();}return;}
+  if(!x){x=D.createElement('div');x.className='charts bcx';scr.append(x);extra='';}
+  const tile=c.querySelector('.ch'),place=[c.offsetLeft,c.offsetTop+c.offsetHeight+14,c.offsetWidth,tile.offsetHeight].join();
+  if(extra===place+html)return;extra=place+html;const [l,t,w,h]=place.split(',');
+  x.style.cssText=`left:${l}px;top:${t}px;width:${w}px;height:${h}px;grid-template-rows:${h}px`;x.innerHTML=html;fit();
+}
 /* the part of the dashboard that is shown and copied */
 function area(){
   if(view==='full'||!D)return{x:0,y:0,w:1920,h:1080};
-  const m=D.querySelector('.screen>.main').getBoundingClientRect(),c=D.querySelector('.screen>.charts').getBoundingClientRect(),p=8,end=c.height?Math.max(c.bottom,m.bottom):m.bottom; /* hidden charts measure 0 */
+  const m=D.querySelector('.screen>.main').getBoundingClientRect(),c=(D.querySelector('.bcx')||D.querySelector('.screen>.charts')).getBoundingClientRect(),p=8,end=c.height?Math.max(c.bottom,m.bottom):m.bottom; /* hidden charts measure 0 */
   return{x:m.left-p,y:m.top-p,w:m.width+p*2,h:end-m.top+p*2};
 }
 function fit(){const a=area(),s=$('#stage'),k=s.clientWidth/a.w;s.style.height=a.h*k+'px';if(frame)frame.style.transform=`scale(${k}) translate(${-a.x}px,${-a.y}px)`;}
@@ -224,7 +237,7 @@ function refresh(){
   if(!D)return;
   $$('[data-from]').forEach(mirror);$('#showRow').hidden=$('#showRow .opt').children.length<2;
   for(const b of $$('#dd>button')){const i=D.querySelector(`#fms [data-f=${b.dataset.f}]`);b.firstElementChild.textContent=i.textContent.trim();b.classList.toggle('on',i.classList.contains('on'));}
-  drawMenu();$('#count span').textContent=D.querySelector('#fmn').textContent;$('#clear').hidden=D.querySelector('#fmc').hidden;$('#how').textContent=D.querySelector('#how').textContent;
+  combined();drawMenu();$('#count span').textContent=D.querySelector('#fmn').textContent;$('#clear').hidden=D.querySelector('#fmc').hidden;$('#how').textContent=D.querySelector('#how').textContent;
   const sd=D.querySelector('#sd');$('#sync').textContent=sd.textContent.trim().replace(/\s+/g,' ');$('#sync').className=/bad/.test(sd.className)?'bad':/smp/.test(sd.className)?'smp':'';
   const c=compose(),s=c.s;
   $('#newest').textContent=s.real&&s.newest?'Newest test: '+manila(s.newest,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
@@ -243,22 +256,22 @@ setInterval(()=>{try{refresh();}catch(e){console.error(e);}},500);
 for(const id of ['foot','extra','basis'])$('#'+id).addEventListener('input',refresh);
 $('#msg').addEventListener('input',()=>{edited=true;idle($('#copyMsg'),'Copy message');refresh();});
 $('#edited').onclick=()=>{edited=false;refresh();};
-$$('[data-view]').forEach(b=>b.onclick=()=>{view=b.dataset.view;$$('[data-view]').forEach(x=>x.setAttribute('aria-pressed',x===b));idle($('#copyPic'),'Copy picture');copied='';fit();});
+$$('[data-view]').forEach(b=>b.onclick=()=>{view=b.dataset.view;$$('[data-view]').forEach(x=>x.setAttribute('aria-pressed',x===b));idle($('#copyPic'),'Copy picture');copied='';if(D)combined();fit();});
 
 /* ---- the picture: drawn from a copy of the dashboard, the same way as its own "Save as PNG", twice the size on screen ---- */
 async function picture(){drawing=true;try{return await draw();}finally{drawing=false;}}
 async function draw(){
-  const W=frame.contentWindow,scr=D.querySelector('#screen'),w=scr.offsetWidth,h=scr.offsetHeight,a=area(),moving=new Map();
+  const W=frame.contentWindow,scr=D.querySelector('#screen'),w=scr.offsetWidth,h=scr.offsetHeight,a=area(),H=Math.max(h,Math.ceil(a.y+a.h)),moving=new Map();
   for(const n of D.getAnimations()){const e=n.effect.target;if(n instanceof W.CSSAnimation||n.effect.pseudoElement||!scr.contains(e))continue;if(e.closest('.ph')&&n instanceof W.CSSTransition){n.finish();continue;}const c=W.getComputedStyle(e);moving.set(e,['transform','translate','rotate','opacity','clip-path','width','height','margin'].map(k=>[k,c.getPropertyValue(k)]));}
   const all=[...scr.querySelectorAll('*')],copy=scr.cloneNode(true),twin=[...copy.querySelectorAll('*')];
   all.forEach((e,i)=>{const m=moving.get(e);if(m)for(const[k,v]of m)twin[i].style.setProperty(k,v);if(e.scrollTop)for(const c of twin[i].children)c.style.transform=`translateY(${-e.scrollTop}px)`;if(e.tagName==='INPUT')twin[i].setAttribute('value',e.value);});
   copy.querySelectorAll('script,.drawer,.toast,.cards,.hb').forEach(e=>e.remove());copy.style.scale='';
   const body=D.createElement('body'),st=D.createElement('style');st.textContent=[...D.querySelectorAll('style')].map(e=>e.textContent).join('\n')+'\n*,*::before,*::after{animation:none!important;transition:none!important}';
-  body.style.cssText=`--sw:1920;--u:${w/1920}px;position:relative;width:${w}px;height:${h}px;margin:0`;copy.style.position='absolute';body.append(st,copy);
+  body.style.cssText=`--sw:1920;--u:${w/1920}px;position:relative;width:${w}px;height:${h}px;margin:0;overflow:visible`;copy.style.position='absolute';body.append(st,copy);
   /* the dashboard's size rules start at the html element, so the copy needs one too */
-  const root=D.createElement('html');root.className=D.documentElement.className;root.style.cssText=`display:block;width:${w}px;height:${h}px`;root.append(body);
+  const root=D.createElement('html');root.className=D.documentElement.className;root.style.cssText=`display:block;width:${w}px;height:${H}px;overflow:visible`;root.append(body);
   const xml=new XMLSerializer().serializeToString(root).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,''),im=new Image(),cw=Math.round(a.w*2),ch=Math.round(a.h*2);
-  im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${cw}" height="${ch}" viewBox="${a.x} ${a.y} ${a.w} ${a.h}"><foreignObject width="${w}" height="${h}">${xml}</foreignObject></svg>`);
+  im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${cw}" height="${ch}" viewBox="${a.x} ${a.y} ${a.w} ${a.h}"><foreignObject width="${w}" height="${H}">${xml}</foreignObject></svg>`);
   await im.decode();const cv=document.createElement('canvas');cv.width=cw;cv.height=ch;const x=cv.getContext('2d');
   x.drawImage(im,0,0);await new Promise(r=>setTimeout(r,400));x.fillStyle='#050817';x.fillRect(0,0,cw,ch);x.drawImage(im,0,0); /* twice: the fonts are ready only the second time */
   return new Promise((ok,no)=>cv.toBlob(b=>b?ok(b):no(new Error('blank')),'image/png'));
