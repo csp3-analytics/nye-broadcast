@@ -63,7 +63,7 @@ label.f input::placeholder{color:#93a3d6}.need{border-color:var(--warn)!importan
 <section class="mid" aria-label="Live dashboard">
  <div id="stage"><div id="load" role="status">Loading the dashboard…</div></div>
  <div class="under" id="showRow" hidden><span>On show</span><div class="opt" data-from="#mLoc"></div></div>
- <div class="under"><span>Picture</span><button data-view="part" aria-pressed="true">Phones and charts</button><button data-view="full" aria-pressed="false">Whole dashboard</button><button id="more" aria-pressed="true">Combined charts</button><button id="save">Save picture</button></div>
+ <div class="under"><span>Picture</span><button data-view="part" aria-pressed="true">Phones and charts</button><button data-view="full" aria-pressed="false">Whole dashboard</button><button id="small" aria-pressed="true">Small charts</button><button id="more" aria-pressed="true">Combined charts</button><button id="save">Save picture</button></div>
 </section>
 <section class="right" aria-label="Broadcast">
  <label class="f">Foot traffic<input id="foot" placeholder="e.g. 8k" autocomplete="off"></label>
@@ -100,7 +100,7 @@ function adapt(t,view){
   put(/const viaGoogle=async\(\)=>\{/,m=>m+"const bcT=await window.bcFull(SID,GID);if(bcT){window.bcFeed='full';return toRows(bcT)}if(window.bcFeed==='full')throw new Error('full file not reached');window.bcFeed='visible';");
   const back=JSON.stringify({...view,t:Date.now(),auto:false,run:true});
   /* nye_hide always answers "nothing hidden": the generator needs the phones and the charts, whatever a new version hides at first */
-  put(/<\/head>/,m=>`<style>html:not(.mob) .screen{top:540px!important;overflow:visible!important}.screen>.charts.bcx{position:absolute;grid-area:auto;z-index:40;margin:0;background:#050817;box-shadow:0 0 0 14px #050817}<\/style>${m}`);
+  put(/<\/head>/,m=>`<style>html:not(.mob) .screen{top:540px!important;overflow:visible!important}.screen.bc-few>.charts:not(.bcx) .ch{visibility:hidden}.screen>.charts.bcx{position:absolute;grid-area:auto;z-index:40;margin:0;background:#050817;box-shadow:0 0 0 14px #050817}<\/style>${m}`);
   put(/<head>/,m=>`${m}<script>{const mk=o=>({getItem:k=>k==='nye_hide'?'[]':k in o?o[k]:null,setItem(k,v){o[k]=String(v)},removeItem(k){delete o[k]}});window.bcSession=mk({nye_view:${JSON.stringify(back)},nye_first:'1'});window.bcLocal=mk({nye_sound:'0'});window.bcFull=async(id,gid)=>{for(let i=0;i<3;i++){try{const r=await fetch('https://docs.google.com/spreadsheets/d/'+id+'/export?format=csv&gid='+gid+'&_='+Date.now(),{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(12000)}),t=await r.text();if(r.ok&&!/^\\s*</.test(t))return t}catch{}await new Promise(k=>setTimeout(k,700))}return ''}}<\/script>`);
   return t;
 }
@@ -143,20 +143,21 @@ async function check(){
 }
 /* the dashboard takes turns between four small charts and the combined Traffic and Users charts. Here the combined ones stand below the small
    ones, drawn by the dashboard's own code, so the picture has both */
-let extra='',more=true;try{more=localStorage.getItem('bc_more')!=='0';}catch{}
+let extra='',more=true,small=true;try{more=localStorage.getItem('bc_more')!=='0';small=localStorage.getItem('bc_small')!=='0';}catch{}
 function combined(){
   const scr=D.querySelector('.screen'),c=D.querySelector('.screen>.charts:not(.bcx)');let x=D.querySelector('.bcx'),html='';
+  scr.classList.toggle('bc-few',!small&&view!=='full');
   try{html=frame.contentWindow.BCX();}catch{}
   if(!html||!c||c.querySelector('.ch.w')||view==='full'||!more){if(x){x.remove();extra='';fit();}return;}
   if(!x){x=D.createElement('div');x.className='charts bcx';scr.append(x);extra='';}
-  const tile=c.querySelector('.ch'),place=[c.offsetLeft,c.offsetTop+c.offsetHeight+14,c.offsetWidth,tile.offsetHeight].join();
+  const tile=c.querySelector('.ch'),place=[c.offsetLeft,small?c.offsetTop+c.offsetHeight+14:Math.round(tile.getBoundingClientRect().top-scr.getBoundingClientRect().top),c.offsetWidth,tile.offsetHeight].join(); /* without the small charts it takes their place, under the line with the area and the times */
   if(extra===place+html)return;extra=place+html;const [l,t,w,h]=place.split(',');
-  x.style.cssText=`left:${l}px;top:${t}px;width:${w}px;height:${h}px;grid-template-rows:${h}px`;x.innerHTML=html;fit();
+  x.style.cssText=`left:${l}px;top:${t}px;width:${w}px;height:${h}px;grid-template-rows:${h}px${small?'':';box-shadow:0 14px 0 14px #050817'}`;x.innerHTML=html;fit();
 }
 /* the part of the dashboard that is shown and copied */
 function area(){
   if(view==='full'||!D)return{x:0,y:0,w:1920,h:1080};
-  const m=D.querySelector('.screen>.main').getBoundingClientRect(),c=(D.querySelector('.bcx')||D.querySelector('.screen>.charts')).getBoundingClientRect(),p=8,end=c.height?Math.max(c.bottom,m.bottom):m.bottom; /* hidden charts measure 0 */
+  const m=D.querySelector('.screen>.main').getBoundingClientRect(),c=(D.querySelector('.bcx')||D.querySelector('.screen>.charts')).getBoundingClientRect(),p=8,end=c.height&&(small||D.querySelector('.bcx'))?Math.max(c.bottom,m.bottom):m.bottom; /* hidden charts measure 0 */
   return{x:m.left-p,y:m.top-p,w:m.width+p*2,h:end-m.top+p*2};
 }
 function fit(){const a=area(),s=$('#stage'),k=s.clientWidth/a.w;s.style.height=a.h*k+'px';if(frame)frame.style.transform=`scale(${k}) translate(${-a.x}px,${-a.y}px)`;}
@@ -258,8 +259,9 @@ $('#msg').addEventListener('input',()=>{edited=true;idle($('#copyMsg'),'Copy mes
 $('#edited').onclick=()=>{edited=false;refresh();};
 $$('[data-view]').forEach(b=>b.onclick=()=>{view=b.dataset.view;$$('[data-view]').forEach(x=>x.setAttribute('aria-pressed',x===b));idle($('#copyPic'),'Copy picture');copied='';showMore();if(D)combined();fit();});
 
-const showMore=()=>{$('#more').setAttribute('aria-pressed',more);$('#more').title=more?'Hide the combined Traffic and Users charts':'Show the combined Traffic and Users charts';$('#more').hidden=view==='full';};showMore();
-$('#more').onclick=()=>{more=!more;try{localStorage.setItem('bc_more',more?'1':'0');}catch{}showMore();idle($('#copyPic'),'Copy picture');copied='';if(D)combined();fit();};
+const showMore=()=>{$('#more').setAttribute('aria-pressed',more);$('#more').title=more?'Hide the combined Traffic and Users charts':'Show the combined Traffic and Users charts';$('#small').setAttribute('aria-pressed',small);$('#small').title=small?'Hide the four small charts':'Show the four small charts';$('#more').hidden=$('#small').hidden=view==='full';};showMore();
+const flip=()=>{try{localStorage.setItem('bc_more',more?'1':'0');localStorage.setItem('bc_small',small?'1':'0');}catch{}showMore();idle($('#copyPic'),'Copy picture');copied='';if(D)combined();fit();};
+$('#more').onclick=()=>{more=!more;flip();};$('#small').onclick=()=>{small=!small;flip();};
 /* ---- the picture: drawn from a copy of the dashboard, the same way as its own "Save as PNG", twice the size on screen ---- */
 async function picture(){drawing=true;try{return await draw();}finally{drawing=false;}}
 async function draw(){
