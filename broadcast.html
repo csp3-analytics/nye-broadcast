@@ -24,6 +24,7 @@ button:disabled{opacity:.5;cursor:default}
 #menu input{width:18px;height:18px;accent-color:#9a5bff;margin:0}#menu small{margin-left:auto;color:var(--soft)}
 #count{color:var(--soft);margin:8px 0 0;display:flex;align-items:center;gap:10px;min-height:22px}#count button{min-height:34px;padding:3px 13px;font-size:14px}
 #newest{color:var(--soft);margin:2px 0 0;font-size:15px}
+#said{color:var(--soft)}
 #stage{position:relative;overflow:hidden;border-radius:14px;background:#050817;width:100%}
 #stage iframe{position:absolute;left:0;top:0;border:0;width:1920px;height:1400px;transform-origin:0 0}
 #load{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;padding:24px;background:#050817;z-index:2;font-size:18px}
@@ -64,6 +65,7 @@ label.f input::placeholder{color:#93a3d6}.need{border-color:var(--warn)!importan
  <div id="stage"><div id="load" role="status">Loading the dashboard…</div></div>
  <div class="under" id="showRow" hidden><span>On show</span><div class="opt" data-from="#mLoc"></div></div>
  <div class="under"><span>Picture</span><button data-view="part" aria-pressed="true">Phones and charts</button><button data-view="full" aria-pressed="false">Whole dashboard</button><button id="small" aria-pressed="true">Small charts</button><button id="more" aria-pressed="true">Combined charts</button><button id="save">Save picture</button></div>
+ <div class="under"><button id="again" disabled>Refresh phones and charts</button><span id="said" role="status"></span></div>
 </section>
 <section class="right" aria-label="Broadcast">
  <label class="f">Foot traffic<input id="foot" placeholder="e.g. 8k" autocomplete="off"></label>
@@ -88,7 +90,7 @@ let frame=null,D=null,running='',mark='',refused='',drawing=false,retry=0,view='
 
 /* The published dashboard runs inside this page with a few small changes: its choices are kept apart from the real dashboard on this
    device, it stays silent and skips the midnight show, its QR code keeps the real address, and it tells this page which tests are on show. */
-const BRIDGE="window.BC=()=>{const view={loc,front,ar:[...AR],pk:[...PICK],fd:[...FILTER.date],fh:[...FILTER.hour],fn:FILTER.net};const avg=isAvg(loc),a=areaOf(loc),ls=avg?(usedIn(a).length?usedIn(a):AREAS[a][1]):[loc];let R=ls.flatMap(l=>TESTED[l].flatMap(h=>avg?h:h.slice(-1)));if(avg&&!FILTER.date.size&&R.length){const d=dayKey(Math.max(...R.map(r=>r.when)));R=R.filter(r=>dayKey(r.when)===d)}return{view,avg,area:AREAS[a][0],points:ls.map(l=>LOCS[l]),every:ls.length===AREAS[a][1].length,when:R.map(r=>r.when),dates:[...FILTER.date].sort(),hours:[...FILTER.hour].map(Number).sort((x,y)=>x-y),net:FILTER.net,feed:window.bcFeed||'',total:typeof ALL==='undefined'?0:ALL.length,newest:typeof ALL==='undefined'?0:Math.max(0,...ALL.map(r=>r.when)),seen:typeof ALL==='undefined'?[]:[...new Set(ALL.map(r=>r.op))],real:REAL,sample:R.some(r=>r.smp),charts:TF_SAMPLE,synced}};window.BCX=()=>{const a=areaOf(loc),g=TF_SAMPLE?AREAS[a][0]:TF_GROUPS[a][0],sp=tfSpan(),v=[0,1,2,3].map(k=>series(a,k,g));return tile2('Traffic','GB',v[1],v[0],sp)+tile2('Users','',v[3],v[2],sp)};\n";
+const BRIDGE="window.BC=()=>{const view={loc,front,ar:[...AR],pk:[...PICK],fd:[...FILTER.date],fh:[...FILTER.hour],fn:FILTER.net};const avg=isAvg(loc),a=areaOf(loc),ls=avg?(usedIn(a).length?usedIn(a):AREAS[a][1]):[loc];let R=ls.flatMap(l=>TESTED[l].flatMap(h=>avg?h:h.slice(-1)));if(avg&&!FILTER.date.size&&R.length){const d=dayKey(Math.max(...R.map(r=>r.when)));R=R.filter(r=>dayKey(r.when)===d)}return{view,avg,area:AREAS[a][0],points:ls.map(l=>LOCS[l]),every:ls.length===AREAS[a][1].length,when:R.map(r=>r.when),dates:[...FILTER.date].sort(),hours:[...FILTER.hour].map(Number).sort((x,y)=>x-y),net:FILTER.net,feed:window.bcFeed||'',total:typeof ALL==='undefined'?0:ALL.length,newest:typeof ALL==='undefined'?0:Math.max(0,...ALL.map(r=>r.when)),seen:typeof ALL==='undefined'?[]:[...new Set(ALL.map(r=>r.op))],real:REAL,sample:R.some(r=>r.smp),charts:TF_SAMPLE,synced}};window.BCR=()=>Promise.allSettled([(async()=>sync(readRows(await viaGoogle())))(),(async()=>{takeTotals(await totalsTab());TF.good=Date.now();TF.failed=false;showTotals()})()]).then(q=>q.map(x=>x.status==='fulfilled'));window.BCX=()=>{const a=areaOf(loc),g=TF_SAMPLE?AREAS[a][0]:TF_GROUPS[a][0],sp=tfSpan(),v=[0,1,2,3].map(k=>series(a,k,g));return tile2('Traffic','GB',v[1],v[0],sp)+tile2('Users','',v[3],v[2],sp)};\n";
 function adapt(t,view){
   const put=(find,add)=>{if(!find.test(t))return false;t=t.replace(find,add);return true;};
   t=t.replaceAll('sessionStorage','bcSession').replaceAll('localStorage','bcLocal');
@@ -251,7 +253,7 @@ function refresh(){
   const numbers=JSON.stringify(s.ops);if(copied&&copied!==numbers){c.todo.unshift('New results came in after you copied the picture. Copy the picture again so it matches the message.');idle($('#copyPic'),'Copy picture again');}
   $('#foot').classList.toggle('need',!$('#foot').value.trim());$('#edited').hidden=!edited;if(edited)c.todo.unshift('You changed this message by hand, so it no longer follows the dashboard.');
   const t=JSON.stringify(c.todo);if($('#todo').dataset.k!==t){$('#todo').dataset.k=t;$('#todo').replaceChildren(...c.todo.map(x=>{const li=document.createElement('li');li.textContent=x;return li;}));}
-  $('#copyMsg').disabled=!$('#msg').value;$('#copyPic').disabled=$('#save').disabled=!s.when.length;
+  $('#copyMsg').disabled=!$('#msg').value;if($('#again').textContent!=='Refreshing…')$('#again').disabled=false;$('#copyPic').disabled=$('#save').disabled=!s.when.length;
 }
 setInterval(()=>{try{refresh();}catch(e){console.error(e);}},500);
 for(const id of ['foot','extra','basis'])$('#'+id).addEventListener('input',refresh);
@@ -262,6 +264,13 @@ $$('[data-view]').forEach(b=>b.onclick=()=>{view=b.dataset.view;$$('[data-view]'
 const showMore=()=>{$('#more').setAttribute('aria-pressed',more);$('#more').title=more?'Hide the combined Traffic and Users charts':'Show the combined Traffic and Users charts';$('#small').setAttribute('aria-pressed',small);$('#small').title=small?'Hide the four small charts':'Show the four small charts';$('#more').hidden=$('#small').hidden=view==='full';};showMore();
 const flip=()=>{try{localStorage.setItem('bc_more',more?'1':'0');localStorage.setItem('bc_small',small?'1':'0');}catch{}showMore();idle($('#copyPic'),'Copy picture');copied='';if(D)combined();fit();};
 $('#more').onclick=()=>{more=!more;flip();};$('#small').onclick=()=>{small=!small;flip();};
+/* reads both sheets now instead of waiting for the next turn. Filters, foot traffic and a message changed by hand stay */
+const onShow=()=>[JSON.stringify(read().ops)+frame.contentWindow.BC().total,[...D.querySelectorAll('.screen>.charts:not(.bcx) .ch,.screen>.charts:not(.bcx) .tfs span')].map(e=>e.textContent).join('|')];
+$('#again').onclick=async()=>{const b=$('#again'),say=$('#said');if(!D)return;b.disabled=true;b.textContent='Refreshing…';say.textContent='';let ok=[false,false],was=['',''],now=was;
+  try{was=onShow();ok=await Promise.race([frame.contentWindow.BCR(),wait(45000).then(()=>[false,false])]);await wait(700);refresh();now=onShow();}catch(e){console.error(e);}
+  const t=manila(Date.now(),{hour:'numeric',minute:'2-digit'}),fresh=[ok[0]&&now[0]!==was[0]?'test results':'',ok[1]&&now[1]!==was[1]?'chart data':''].filter(Boolean),miss=[ok[0]?'':'phones',ok[1]?'':'charts'].filter(Boolean);
+  say.textContent=miss.length?`Could not refresh the ${join(miss)}. Check the internet and try again.`:fresh.length?`Refreshed ${t}. New ${join(fresh)}.`:`Refreshed ${t}. Nothing newer in the sheets.`;
+  b.textContent='Refresh phones and charts';b.disabled=false;};
 /* ---- the picture: drawn from a copy of the dashboard, the same way as its own "Save as PNG", twice the size on screen ---- */
 async function picture(){drawing=true;try{return await draw();}finally{drawing=false;}}
 async function draw(){
